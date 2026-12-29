@@ -429,6 +429,44 @@
                 }
             };
 
+            const processJsonFile = async (file) => {
+                if (!file || !file.name.toLowerCase().endsWith('.json')) {
+                    showToast('JSONファイルを選択してください', 'error');
+                    return;
+                }
+
+                setIsImporting(true);
+                try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text);
+                    if (!Array.isArray(parsed)) {
+                        throw new Error('不正なJSON形式です');
+                    }
+
+                    const normalized = parsed.map((item, idx) => ({
+                        id: item.id || `json-${Date.now()}-${idx}`,
+                        date: item.date || formatDateStr(new Date()),
+                        title: item.title || '無題の日記',
+                        content: item.content || '',
+                        mood: item.mood || 'happy',
+                        weather: item.weather || 'sunny',
+                        tags: Array.isArray(item.tags) ? item.tags : [],
+                        image: item.image || null,
+                        isFavorite: !!item.isFavorite,
+                        createdAt: item.createdAt || new Date().toISOString()
+                    }));
+
+                    normalized.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    setPendingImports(normalized);
+                    showToast(`🎉 JSONから ${normalized.length}件の日記データを読み込みました！`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('JSONファイルの解析に失敗しました', 'error');
+                } finally {
+                    setIsImporting(false);
+                }
+            };
+
             const executeImport = () => {
                 if (pendingImports.length === 0) return;
 
@@ -597,49 +635,51 @@
                                             const weatherObj = WEATHERS.find(w => w.id === e.weather);
 
                                             return (
-                                                <div key={e.id} className="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-xs space-y-3 relative group">
-                                                    <div className="flex items-center justify-between">
+                                                <div key={e.id} className="bg-white rounded-3xl p-5 border border-stone-200 shadow-xs hover:shadow-md transition space-y-3 group">
+                                                    <div className="flex items-start justify-between gap-4">
                                                         <div className="flex items-center gap-2 flex-wrap">
-                                                            <span className="text-xs font-bold text-brand-700">📅 {getJapaneseDateStr(e.date)}</span>
-                                                            <span className={`text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1 ${moodObj.color}`}>
+                                                            <span className="text-xs font-bold px-2.5 py-1 bg-stone-100 text-stone-700 rounded-xl">{getJapaneseDateStr(e.date)}</span>
+                                                            <span className={`text-xs px-2.5 py-0.5 rounded-full border font-medium flex items-center gap-1 ${moodObj.color}`}>
                                                                 <span>{moodObj.emoji}</span>
                                                                 <span>{moodObj.label}</span>
                                                             </span>
                                                             {weatherObj && (
-                                                                <span className="text-[11px] text-stone-500 px-2 py-0.5 bg-stone-100 rounded-full">
+                                                                <span className="text-xs text-stone-500 bg-stone-50 px-2 py-0.5 rounded-full border border-stone-100">
                                                                     {weatherObj.icon} {weatherObj.label}
                                                                 </span>
                                                             )}
                                                         </div>
 
-                                                        <div className="flex items-center gap-2">
-                                                            <button onClick={() => toggleFavorite(e.id)} className="text-stone-300 hover:text-amber-500">
-                                                                <i className={`fa-solid fa-star ${e.isFavorite ? 'text-amber-500' : ''}`}></i>
+                                                        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
+                                                            <button onClick={() => toggleFavorite(e.id)} className="p-2 hover:bg-stone-100 rounded-xl text-stone-400">
+                                                                <i className={`fa-solid fa-star text-xs ${e.isFavorite ? 'text-amber-500' : ''}`}></i>
                                                             </button>
-                                                            <button onClick={() => openEditEditor(e)} className="text-stone-400 hover:text-stone-600">
-                                                                <i className="fa-solid fa-pen"></i>
+                                                            <button onClick={() => openEditEditor(e)} className="p-2 hover:bg-stone-100 rounded-xl text-stone-500">
+                                                                <i className="fa-solid fa-pen text-xs"></i>
                                                             </button>
-                                                            <button onClick={() => handleDeleteEntry(e.id)} className="text-stone-300 hover:text-rose-500">
-                                                                <i className="fa-regular fa-trash-can"></i>
+                                                            <button onClick={() => handleDeleteEntry(e.id)} className="p-2 hover:bg-rose-50 rounded-xl text-stone-400 hover:text-rose-600">
+                                                                <i className="fa-solid fa-trash text-xs"></i>
                                                             </button>
                                                         </div>
                                                     </div>
 
-                                                    <h3 className="text-sm font-bold font-rounded text-stone-800">{e.title}</h3>
-                                                    <p className="text-xs text-stone-600 leading-relaxed whitespace-pre-wrap">{e.content}</p>
+                                                    <div>
+                                                        <h3 className="text-sm font-bold text-stone-800">{e.title}</h3>
+                                                        <p className="text-xs text-stone-600 whitespace-pre-wrap leading-relaxed mt-1.5">{e.content}</p>
+                                                    </div>
 
-                                                    {/* Photo Attachment */}
                                                     {e.image && (
-                                                        <div className="pt-1">
-                                                            <img src={e.image} alt="添付写真" className="max-h-52 rounded-2xl border border-stone-200 object-cover" />
+                                                        <div className="mt-2">
+                                                            <img src={e.image} alt="添付写真" className="max-h-56 rounded-2xl border border-stone-200 object-cover" />
                                                         </div>
                                                     )}
 
-                                                    {/* Tags */}
                                                     {e.tags && e.tags.length > 0 && (
-                                                        <div className="flex flex-wrap gap-1 pt-2">
+                                                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-stone-100">
                                                             {e.tags.map((t, idx) => (
-                                                                <span key={idx} className="text-[10px] bg-stone-100 text-stone-600 px-2 py-0.5 rounded-lg font-medium">#{t}</span>
+                                                                <span key={idx} onClick={() => setFilterTag(t)} className="cursor-pointer text-[10px] font-medium px-2 py-0.5 bg-stone-100 hover:bg-amber-100 text-stone-600 rounded-lg">
+                                                                    #{t}
+                                                                </span>
                                                             ))}
                                                         </div>
                                                     )}
@@ -651,7 +691,6 @@
                             </div>
                         )}
 
-                        {}
                         {/* ================= 2. CALENDAR VIEW ================= */}
                         {currentTab === 'calendar' && (
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in">
@@ -780,49 +819,68 @@
                                     </div>
                                 </div>
 
-                                <div className="bg-white p-6 rounded-3xl border border-stone-200 shadow-xs space-y-3">
-                                    <h3 className="text-sm font-bold font-rounded text-stone-800">💾 バックアップ</h3>
-                                    <button onClick={exportJSON} className="px-4 py-2 bg-stone-800 text-white rounded-xl text-xs font-bold flex items-center gap-2">
-                                        <i className="fa-solid fa-download"></i> JSONバックアップをダウンロード
+                                <div className="bg-white p-6 rounded-3xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <h3 className="text-sm font-bold font-rounded text-stone-800">💾 データのバックアップ（JSON保存）</h3>
+                                        <p className="text-xs text-stone-500 mt-0.5">機種変更前など、全日記データを1つのJSONファイルに保存できます。</p>
+                                    </div>
+                                    <button onClick={exportJSON} className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 shrink-0 transition active:scale-95">
+                                        <i className="fa-solid fa-download"></i>
+                                        <span>JSONバックアップをダウンロード</span>
                                     </button>
                                 </div>
                             </div>
                         )}
 
-                        {}
-                        {/* ================= 4. ZIP IMPORT VIEW ================= */}
+                        {/* ================= 4. ZIP / JSON IMPORT VIEW ================= */}
                         {currentTab === 'import' && (
                             <div className="space-y-6 animate-fade-in">
                                 <div className="bg-gradient-to-r from-amber-50 to-orange-50 p-6 rounded-3xl border border-amber-200 shadow-xs space-y-2">
                                     <div className="flex items-center gap-3">
                                         <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shadow-md shrink-0">
-                                            <i className="fa-solid fa-file-zipper"></i>
+                                            <i className="fa-solid fa-file-import"></i>
                                         </div>
                                         <div>
-                                            <h2 className="text-base font-bold font-rounded text-stone-800">Diaries.zip から一括移行</h2>
-                                            <p className="text-xs text-stone-500 mt-0.5">「シンプル日記」等から出力された `Diaries.zip` を選ぶだけで、端末内でフォルダ構造・日付・`home.txt` 本文を全自動で解析して読み込みます。</p>
+                                            <h2 className="text-base font-bold font-rounded text-stone-800">データ復元・一括移行 (JSON / ZIP)</h2>
+                                            <p className="text-xs text-stone-500 mt-0.5">機種変更時の **JSONバックアップ** からの復元や、「シンプル日記」等の **Diaries.zip** からの一括移行に対応しています。</p>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="bg-white border-2 border-dashed border-stone-300 rounded-3xl p-8 text-center space-y-4 hover:border-amber-400 transition">
-                                    <i className="fa-solid fa-cloud-arrow-up text-4xl text-amber-500"></i>
-                                    <div>
-                                        <h3 className="text-sm font-bold text-stone-800">Diaries.zip ファイルを選択</h3>
-                                        <p className="text-xs text-stone-400 mt-1">スマホまたはPC内の ZIPファイルを1つ選ぶだけです</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="bg-white border-2 border-dashed border-emerald-300 rounded-3xl p-6 text-center space-y-4 hover:border-emerald-500 transition">
+                                        <i className="fa-solid fa-file-code text-4xl text-emerald-500"></i>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-stone-800">JSONバックアップから復元</h3>
+                                            <p className="text-xs text-stone-400 mt-1">機種変更前などに出力した `.json` ファイルを選択</p>
+                                        </div>
+
+                                        <label className="cursor-pointer px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow-lg shadow-emerald-600/20 inline-flex items-center gap-2 transition active:scale-95">
+                                            <i className="fa-solid fa-upload"></i>
+                                            <span>JSONファイルを選択</span>
+                                            <input type="file" accept=".json,application/json" onChange={(e) => processJsonFile(e.target.files[0])} className="hidden" />
+                                        </label>
                                     </div>
 
-                                    <label className="cursor-pointer px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-lg shadow-brand-600/20 inline-flex items-center gap-2 transition active:scale-95">
-                                        <i className="fa-solid fa-folder-open text-amber-300"></i>
-                                        <span>Diaries.zip を選択する</span>
-                                        <input type="file" accept=".zip" onChange={(e) => processZipFile(e.target.files[0])} className="hidden" />
-                                    </label>
+                                    <div className="bg-white border-2 border-dashed border-stone-300 rounded-3xl p-6 text-center space-y-4 hover:border-amber-400 transition">
+                                        <i className="fa-solid fa-cloud-arrow-up text-4xl text-amber-500"></i>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-stone-800">Diaries.zip から一括移行</h3>
+                                            <p className="text-xs text-stone-400 mt-1">「シンプル日記」の `.zip` ファイルを1つ選択</p>
+                                        </div>
+
+                                        <label className="cursor-pointer px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-xs font-bold shadow-lg shadow-brand-600/20 inline-flex items-center gap-2 transition active:scale-95">
+                                            <i className="fa-solid fa-folder-open text-amber-300"></i>
+                                            <span>Diaries.zip を選択</span>
+                                            <input type="file" accept=".zip" onChange={(e) => processZipFile(e.target.files[0])} className="hidden" />
+                                        </label>
+                                    </div>
                                 </div>
 
                                 {isImporting && (
                                     <div className="bg-white p-6 rounded-3xl border border-stone-200 text-center space-y-2">
                                         <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                                        <p className="text-xs font-bold text-amber-700">ZIPファイルを解凍・解析中...</p>
+                                        <p className="text-xs font-bold text-amber-700">ファイルを解析中...</p>
                                     </div>
                                 )}
 
